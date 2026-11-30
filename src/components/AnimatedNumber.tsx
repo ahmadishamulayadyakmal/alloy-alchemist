@@ -1,7 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import NumberFlow from '@number-flow/react';
 
-/** Number that eases toward its new value instead of jumping — makes every
- *  slider drag feel like a live instrument reading. */
+const QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribe(cb: () => void) {
+  const mq = window.matchMedia(QUERY);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+
+/** True when the user asked the OS for less motion. Read in JS so tweens stop too, not only CSS. */
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(QUERY).matches,
+    () => false,
+  );
+}
+
+/** A number that rolls to its new value (NumberFlow keeps the on-screen digits as the
+ *  start of the next tween, so fast slider drags never snap back). Under reduced
+ *  motion it shows the final value at once. */
 export default function AnimatedNumber({
   value,
   decimals = 0,
@@ -11,34 +30,16 @@ export default function AnimatedNumber({
   decimals?: number;
   suffix?: string;
 }) {
-  const [display, setDisplay] = useState(value);
-  const prevRef = useRef(value);
-
-  useEffect(() => {
-    const from = prevRef.current;
-    const to = value;
-    prevRef.current = value;
-    if (from === to) {
-      setDisplay(to);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const duration = 500;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplay(from + (to - from) * eased);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-
+  const reduced = usePrefersReducedMotion();
   return (
-    <>
-      {display.toFixed(decimals)}
-      {suffix}
-    </>
+    <NumberFlow
+      value={value}
+      suffix={suffix}
+      format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false }}
+      animated={!reduced}
+      transformTiming={{ duration: 400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+      spinTiming={{ duration: 400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+      opacityTiming={{ duration: 200, easing: 'ease-out' }}
+    />
   );
 }
