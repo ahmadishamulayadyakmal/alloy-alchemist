@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Alloy Alchemist — metallurgy calculation engine.
  *
  * All formulas are established empirical models used for teaching.
@@ -81,7 +81,7 @@ export const PRESETS: Preset[] = [
 
 /** "Transmute" one-click recipes that demonstrate a design intent. */
 export const RECIPES: { id: string; label: string; hint: string; presetId: string }[] = [
-  { id: 'harder', label: 'Make it harder', hint: 'Raise carbon toward 0.6% and add Cr + Mo', presetId: '4140' },
+  { id: 'harder', label: 'Make it harder', hint: 'Load AISI 4140: Cr + Mo add hardenability', presetId: '4140' },
   { id: 'stainless', label: 'Make it stainless', hint: 'Push chromium past 10.5% with nickel', presetId: '316l' },
   { id: 'weldable', label: 'Make it weldable', hint: 'Drop carbon and carbon equivalent', presetId: '1018' },
 ];
@@ -91,49 +91,119 @@ export function ironBalance(comp: Composition): number {
   return Math.max(0, 100 - alloying);
 }
 
-/** Carbon Equivalent, IIW formula. Above ~0.45, preheat is usually needed for welding. */
+/** Weldability band from the IIW carbon equivalent. One place, one pair of thresholds. */
+export type WeldBand = 'good' | 'preheat' | 'procedure';
+
+export const CE_GOOD_MAX = 0.4;
+export const CE_PREHEAT_MAX = 0.6;
+
+export function weldabilityBand(ce: number): WeldBand {
+  if (ce <= CE_GOOD_MAX) return 'good';
+  if (ce <= CE_PREHEAT_MAX) return 'preheat';
+  return 'procedure';
+}
+
+const WELD_TEXT: Record<WeldBand, string> = {
+  good: 'Good weldability — no preheat normally required.',
+  preheat: 'Fair weldability — preheat and use low-hydrogen electrodes.',
+  procedure: 'Poor weldability — full welding procedure: preheat, control interpass temperature, post-weld heat treat.',
+};
+
+export function weldabilityText(ce: number): string {
+  return WELD_TEXT[weldabilityBand(ce)];
+}
+
+/** Carbon Equivalent, IIW formula. Bands: ≤ 0.40 good, 0.40–0.60 preheat, > 0.60 full procedure. */
 export function carbonEquivalent(comp: Composition): number {
   return comp.C + comp.Mn / 6 + (comp.Cr + comp.Mo + comp.V) / 5 + (comp.Ni + comp.Cu) / 15;
 }
 
-/** Martensite-start temperature, Andrews (1965). Clamped to a displayable range. */
+/** Room temperature used for the retained-austenite flag. */
+export const ROOM_TEMPERATURE_C = 20;
+
+/** Martensite-start temperature, Andrews (1965). Raw value (rounded to 1 °C); clamp only when drawing. */
 export function martensiteStart(comp: Composition): number {
   const ms = 539 - 423 * comp.C - 30.4 * comp.Mn - 17.7 * comp.Ni - 12.1 * comp.Cr - 7.5 * comp.Mo;
-  return Math.round(Math.max(-100, Math.min(550, ms)));
+  return Math.round(ms);
 }
 
-/** Ac3 (fully austenitic) temperature, Andrews (1965). Clamped to a displayable range. */
+/** Ac3 (fully austenitic) temperature, Andrews (1965). Raw value (rounded to 1 °C); clamp only when drawing. */
 export function ac3Temperature(comp: Composition): number {
   const ac3 =
     910 - 203 * Math.sqrt(comp.C) - 15.2 * comp.Ni + 44.7 * comp.Si + 104 * comp.V +
     31.5 * comp.Mo + 13.1 * comp.W - 30 * comp.Mn - 11 * comp.Cr - 20 * comp.Cu +
     700 * comp.P + 400 * comp.Al + 120 * comp.As + 400 * comp.Ti;
-  return Math.round(Math.max(700, Math.min(1000, ac3)));
+  return Math.round(ac3);
+}
+
+/** Clamp a temperature to a drawing range. Never use the result as a displayed value. */
+export function clampForDrawing(t: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, t));
 }
 
 /** Eutectoid temperature, effectively constant for teaching purposes. */
 export const AC1_TEMPERATURE = 727;
+
+/** Eutectoid carbon content, wt%. */
+export const EUTECTOID_C = 0.77;
+
+export type StainlessFamily = 'austenitic' | 'martensitic' | 'ferritic';
+
+/** Stainless family from the steering thresholds, or null when Cr < 10.5 wt%. */
+export function stainlessFamily(comp: Composition): StainlessFamily | null {
+  if (comp.Cr < 10.5) return null;
+  if (comp.Cr >= 16 && comp.Ni >= 8) return 'austenitic';
+  return comp.C >= 0.15 ? 'martensitic' : 'ferritic';
+}
+
+/** True when quenching can meaningfully harden this composition. */
+export function isHardenable(comp: Composition): boolean {
+  const f = stainlessFamily(comp);
+  return f !== 'austenitic' && f !== 'ferritic';
+}
+
+/**
+ * The Ac3 equation is used only for hardenable steels with C ≤ 0.77 wt%.
+ * Above that the steel is hypereutectoid; below, non-hardenable stainless is outside the teaching range.
+ */
+export function ac3Applicable(comp: Composition): boolean {
+  return isHardenable(comp) && comp.C <= EUTECTOID_C;
+}
 
 export interface HardnessBand {
   typical: number;
   low: number;
   high: number;
   unit: 'HRC';
+  /** False for austenitic and ferritic stainless: quenching does not harden them. */
+  hardenable: boolean;
   note: string;
 }
 
-/** Estimated as-quenched hardness band from the hardness-vs-carbon curve. */
+/**
+ * Estimated as-quenched hardness: HRC ≈ 20 + 60√C, capped at 65, band ±5 HRC.
+ * At the cap the band is 60–70. Continuous in C (no cliff at low carbon).
+ */
 export function estimatedHardness(comp: Composition): HardnessBand {
-  if (comp.C < 0.05) {
-    return { typical: 0, low: 0, high: 0, unit: 'HRC', note: 'Too little carbon to harden by quenching — it stays soft.' };
+  if (!isHardenable(comp)) {
+    return {
+      typical: 0, low: 0, high: 0, unit: 'HRC', hardenable: false,
+      note: 'Not hardenable by heat treatment — quenching does not make this steel hard.',
+    };
   }
   const typical = Math.min(65, Math.round(20 + 60 * Math.sqrt(comp.C)));
+  const lowCarbon = comp.C < 0.12;
   return {
     typical,
-    low: Math.max(15, typical - 5),
-    high: Math.min(67, typical + 5),
+    low: typical - 5,
+    high: typical + 5,
     unit: 'HRC',
-    note: 'Estimate from the hardness-vs-carbon curve. Real values depend on quenching and section size.',
+    hardenable: true,
+    note: lowCarbon
+      ? 'Very little carbon: the curve gives an upper bound, and real quenching hardens this steel little.'
+      : typical === 65
+        ? 'Curve capped at 65 HRC. Real values depend on quenching and section size.'
+        : 'Estimate from the hardness-vs-carbon curve. Real values depend on quenching and section size.',
   };
 }
 
@@ -141,7 +211,12 @@ export type PhaseName = 'Ferrite' | 'Pearlite' | 'Martensite' | 'Bainite' | 'Aus
 
 export interface PhaseFraction {
   phase: PhaseName;
-  fraction: number; // 0..1
+  /** 0..1. Exact only when `exact` is true; otherwise a drawing weight for the schematic. */
+  fraction: number;
+  /** What to display: a lever-rule percentage when exact, else a qualitative word. */
+  label: string;
+  /** True only when the fraction follows from a named rule (lever rule from 0.77 wt% C). */
+  exact: boolean;
   blurb: string;
 }
 
@@ -153,102 +228,122 @@ export interface MicrostructurePrediction {
   flags: string[];
 }
 
-const phase = (name: PhaseName, fraction: number, blurb: string): PhaseFraction => ({ phase: name, fraction, blurb });
+const phase = (name: PhaseName, fraction: number, label: string, blurb: string, exact = false): PhaseFraction => ({
+  phase: name, fraction, label, exact, blurb,
+});
+
+const pct = (f: number) => `${Math.round(f * 100)}%`;
 
 export function predictMicrostructure(comp: Composition): MicrostructurePrediction {
-  const { C, Cr, Ni } = comp;
+  const { C } = comp;
   const ce = carbonEquivalent(comp);
+  const ms = martensiteStart(comp);
   const flags: string[] = [];
+  const stainless = stainlessFamily(comp);
 
   // --- Stainless families ---
-  if (Cr >= 10.5 && Ni >= 8 && Cr >= 16) {
+  if (stainless === 'austenitic') {
     return {
       family: 'Austenitic stainless steel',
       summary: 'Stable austenite at room temperature. It cannot be hardened by quenching — only by cold work.',
-      annealed: [phase('Austenite', 1, 'Face-centred cubic grains, non-magnetic, very corrosion resistant.')],
-      quenched: [phase('Austenite', 1, 'Quenching does not harden it; it only locks in the austenite.')],
-      flags: ['Stainless (Cr ≥ 10.5%)', 'Non-hardenable by heat treatment', 'Excellent corrosion resistance'],
+      annealed: [phase('Austenite', 1, 'all', 'Face-centred cubic grains, non-magnetic, very corrosion resistant.', true)],
+      quenched: [phase('Austenite', 1, 'all', 'Quenching does not harden it; it only locks in the austenite.', true)],
+      flags: ['Stainless (Cr ≥ 10.5%)', 'Not hardenable by heat treatment', 'Excellent corrosion resistance'],
     };
   }
-  if (Cr >= 10.5) {
+  if (stainless === 'martensitic') {
     flags.push('Stainless (Cr ≥ 10.5%)');
-    if (C >= 0.15) {
-      return {
-        family: 'Martensitic stainless steel',
-        summary: 'Enough chromium for stainless behaviour and enough carbon to harden by quenching.',
-        annealed: [phase('Ferrite', 0.6, 'Chromium-rich ferrite.'), phase('Pearlite', 0.4, 'With coarse carbides.')],
-        quenched: [phase('Martensite', 0.75, 'Hard, chromium-bearing martensite.'), phase('Ferrite', 0.25, 'Some retained ferrite.')],
-        flags: [...flags, 'Hardenable by quenching', 'Needs tempering after quenching'],
-      };
-    }
+    return {
+      family: 'Martensitic stainless steel',
+      summary: 'Enough chromium for stainless behaviour and enough carbon to harden by quenching.',
+      annealed: [phase('Ferrite', 0.6, 'mostly', 'Chromium-rich ferrite.'), phase('Pearlite', 0.4, 'some', 'With coarse carbides.')],
+      quenched: [phase('Martensite', 0.75, 'mostly', 'Hard, chromium-bearing martensite.'), phase('Ferrite', 0.25, 'some', 'Some retained ferrite.')],
+      flags: [
+        ...flags,
+        'Hardenable by quenching',
+        'Needs tempering after quenching',
+        ...(ms < ROOM_TEMPERATURE_C ? [`Ms is ${ms} °C, below room temperature — retained austenite likely`] : []),
+      ],
+    };
+  }
+  if (stainless === 'ferritic') {
     return {
       family: 'Ferritic stainless steel',
       summary: 'Corrosion resistant ferrite. It stays soft and does not harden much by quenching.',
-      annealed: [phase('Ferrite', 1, 'Chromium-rich ferrite grains.')],
-      quenched: [phase('Ferrite', 0.9, 'Still ferrite.'), phase('Martensite', 0.1, 'A little martensite at grain boundaries.')],
-      flags: [...flags, 'Limited hardenability', 'Good corrosion resistance'],
+      annealed: [phase('Ferrite', 1, 'all', 'Chromium-rich ferrite grains.', true)],
+      quenched: [phase('Ferrite', 0.9, 'mostly', 'Still ferrite.'), phase('Martensite', 0.1, 'a little', 'A little martensite at grain boundaries.')],
+      flags: ['Stainless (Cr ≥ 10.5%)', 'Not hardenable by heat treatment', 'Good corrosion resistance'],
     };
   }
 
   // --- Plain carbon / low-alloy steels ---
-  const pearliteFraction = Math.min(1, Math.max(0, C / 0.77));
+  // Annealed ferrite/pearlite split: lever rule with eutectoid at 0.77 wt% C (ferrite carbon taken as ~0).
+  const pearliteFraction = Math.min(1, Math.max(0, C / EUTECTOID_C));
   const annealed: PhaseFraction[] =
-    C < 0.05
-      ? [phase('Ferrite', 1, 'Soft, ductile ferrite grains.')]
-      : C < 0.77
-        ? [
-            phase('Ferrite', 1 - pearliteFraction, 'Soft, ductile matrix.'),
-            phase('Pearlite', pearliteFraction, 'Layered ferrite + cementite — the strength of the steel.'),
-          ]
-        : C <= 0.8
-          ? [phase('Pearlite', 1, 'Fully pearlitic — strong, but less ductile.')]
-          : [
-              phase('Pearlite', 0.85, 'Mostly pearlite.'),
-              phase('Cementite', 0.15, 'Hard, brittle cementite network at grain boundaries.'),
-            ];
+    C < EUTECTOID_C
+      ? [
+          phase('Ferrite', 1 - pearliteFraction, pct(1 - pearliteFraction), 'Soft, ductile matrix.', true),
+          phase('Pearlite', pearliteFraction, pct(pearliteFraction), 'Layered ferrite + cementite — the strength of the steel.', true),
+        ]
+      : C <= 0.8
+        ? [phase('Pearlite', 1, 'almost all', 'Nearly fully pearlitic — strong, but less ductile.')]
+        : [
+            phase('Pearlite', 0.85, 'mostly', 'Mostly pearlite.'),
+            phase('Cementite', 0.15, 'some', 'Hard, brittle cementite network at grain boundaries; it grows with carbon.'),
+          ];
 
-  // Quenched prediction, driven by carbon and hardenability (CE).
+  // Quenched prediction: qualitative, driven by carbon and hardenability (CE).
   let quenched: PhaseFraction[];
   let family = 'Carbon / low-alloy steel';
   if (C < 0.12) {
     quenched = [
-      phase('Ferrite', 0.65, 'Quenching barely changes it — not enough carbon.'),
-      phase('Bainite', 0.35, 'Some bainite where alloying helped.'),
+      phase('Ferrite', 0.65, 'mostly', 'Quenching barely changes it — not enough carbon.'),
+      phase('Bainite', 0.35, 'some', 'Some bainite where alloying helped.'),
     ];
     family = 'Low-carbon steel — limited hardenability';
   } else if (C < 0.3) {
-    const m = ce >= 0.45 ? 0.55 : 0.4;
+    const m = ce > CE_GOOD_MAX ? 0.55 : 0.4;
     quenched = [
-      phase('Martensite', m, 'Hard martensite where the quench was fast enough.'),
-      phase('Bainite', 0.3, 'Bainite in slower-cooling regions.'),
-      phase('Ferrite', 1 - m - 0.3, 'Soft ferrite remains.'),
+      phase('Martensite', m, ce > CE_GOOD_MAX ? 'about half' : 'some', 'Hard martensite where the quench was fast enough.'),
+      phase('Bainite', 0.3, 'some', 'Bainite in slower-cooling regions.'),
+      phase('Ferrite', 1 - m - 0.3, ce > CE_GOOD_MAX ? 'a little' : 'some', 'Soft ferrite remains.'),
     ];
-  } else if (C < 0.8) {
-    const m = ce >= 0.5 ? 0.85 : 0.7;
+  } else if (C <= EUTECTOID_C) {
+    const m = ce > CE_PREHEAT_MAX ? 0.85 : 0.7;
     quenched = [
-      phase('Martensite', m, 'Dominant hard martensite.'),
-      phase('Bainite', 1 - m, 'A little bainite.'),
+      phase('Martensite', m, 'mostly', 'Dominant hard martensite.'),
+      phase('Bainite', 1 - m, 'a little', 'A little bainite.'),
     ];
     family = 'Medium-carbon steel — good hardenability';
   } else {
+    const retained = ms < ROOM_TEMPERATURE_C;
     quenched = [
-      phase('Martensite', 0.7, 'Hard martensite, but brittle without tempering.'),
-      phase('Austenite', 0.15, 'Retained austenite — high carbon lowers Ms.'),
-      phase('Cementite', 0.15, 'Undissolved carbides remain.'),
+      phase('Martensite', 0.7, 'mostly', 'Hard martensite, but brittle without tempering.'),
+      phase('Austenite', retained ? 0.2 : 0.1, retained ? 'some' : 'a little', retained ? 'Retained austenite — Ms is below room temperature.' : 'A little retained austenite — high carbon lowers Ms.'),
+      phase('Cementite', 0.15, 'some', 'Undissolved carbides remain.'),
     ];
     family = 'High-carbon steel — very hard, needs tempering';
   }
 
-  if (ce > 0.45) flags.push('High carbon equivalent — preheat before welding');
-  if (ce > 0.6) flags.push('Very high hardenability — prefer oil or air quench to avoid cracking');
-  if (C >= 0.6) flags.push('High carbon — quench cracks are a real risk; temper immediately');
+  const band = weldabilityBand(ce);
+  if (band === 'preheat') flags.push('Carbon equivalent above 0.40 — preheat before welding');
+  if (band === 'procedure') flags.push('Carbon equivalent above 0.60 — preheat and a full welding procedure');
+  if (ce > CE_PREHEAT_MAX) flags.push('Rule of thumb: very high hardenability — prefer oil or air quench to avoid cracking');
+  if (C >= 0.6) flags.push('Rule of thumb: high carbon — quench cracks are a real risk; temper immediately');
+  if (ms < ROOM_TEMPERATURE_C) flags.push(`Ms is ${ms} °C, below room temperature — retained austenite likely`);
 
-  return { family, summary: `${family}. ${annealed.map((p) => `${Math.round(p.fraction * 100)}% ${p.phase.toLowerCase()}`).join(' + ')} when annealed; quenching shifts it toward martensite.`, annealed, quenched, flags };
+  const annealedText = annealed
+    .map((p) => `${p.label} ${p.phase.toLowerCase()}`)
+    .join(' + ');
+  return { family, summary: `${family}. Annealed: ${annealedText}. Quenching shifts it toward martensite.`, annealed, quenched, flags };
 }
 
 export interface HeatTreatment {
-  austenitizingC: number;
-  quenchMedium: 'Water' | 'Oil' | 'Air';
+  /** Ac3 + 30 °C as a starting guide, or null when the Ac3 equation does not apply. */
+  austenitizingC: number | null;
+  austenitizingNote: string;
+  /** Null when the steel is not hardenable by heat treatment. */
+  quenchMedium: 'Water' | 'Oil' | 'Air' | null;
   quenchNote: string;
   temperingNote: string;
   weldability: string;
@@ -256,33 +351,45 @@ export interface HeatTreatment {
 
 export function recommendHeatTreatment(comp: Composition): HeatTreatment {
   const ce = carbonEquivalent(comp);
-  const ac3 = ac3Temperature(comp);
-  const austenitizingC = ac3 + 30;
-  const alloy = comp.Cr + comp.Mo + comp.Ni;
+  const weldability = weldabilityText(ce);
+  const family = stainlessFamily(comp);
 
-  let quenchMedium: HeatTreatment['quenchMedium'] = 'Water';
-  let quenchNote = 'Water quench — fast enough for plain carbon grades, but it is the harshest on the steel.';
-  if (alloy >= 2 || ce >= 0.6) {
+  if (family === 'austenitic' || family === 'ferritic') {
+    return {
+      austenitizingC: null,
+      austenitizingNote: 'Not hardenable by heat treatment — no austenitizing guide.',
+      quenchMedium: null,
+      quenchNote: 'No quench advice: this steel does not harden by quenching.',
+      temperingNote: 'No tempering needed. Austenitic grades gain strength by cold work, not heat treatment.',
+      weldability,
+    };
+  }
+
+  const alloy = comp.Cr + comp.Mo + comp.Ni;
+  let quenchMedium: 'Water' | 'Oil' | 'Air' = 'Water';
+  let quenchNote = 'Teaching rule of thumb: water quench — fast enough for plain carbon grades, but the harshest on the steel.';
+  if (alloy >= 2 || ce >= CE_PREHEAT_MAX) {
     quenchMedium = 'Oil';
-    quenchNote = 'Oil quench — high hardenability means oil is fast enough, and far less likely to crack the part.';
+    quenchNote = 'Teaching rule of thumb: oil quench — high hardenability means oil is fast enough, and far less likely to crack the part.';
   }
   if (alloy >= 5 || comp.Cr >= 10.5) {
     quenchMedium = 'Air';
-    quenchNote = 'Air quench — this alloy hardens even in still air. Quenching harder would only add cracks.';
+    quenchNote = 'Teaching rule of thumb: air quench — this alloy hardens even in still air. Quenching harder would only add cracks.';
   }
 
+  const applicable = ac3Applicable(comp);
   return {
-    austenitizingC,
+    austenitizingC: applicable ? ac3Temperature(comp) + 30 : null,
+    austenitizingNote: applicable
+      ? 'Ac3 + 30 °C, a starting guide, not a procedure.'
+      : 'Carbon above 0.77 wt%: the Ac3 equation is outside the teaching range. Use a datasheet.',
     quenchMedium,
     quenchNote,
-    temperingNote: 'Temper immediately after quenching. Higher tempering temperatures trade hardness for toughness — around 150–200 °C keeps hardness, 400–600 °C restores toughness.',
-    weldability: ce <= 0.4
-      ? 'Good weldability — no preheat normally required.'
-      : ce <= 0.6
-        ? 'Fair weldability — preheat to ~100–150 °C and use low-hydrogen electrodes.'
-        : 'Poor weldability — preheat, control interpass temperature, and post-weld heat treat.',
+    temperingNote: 'Temper immediately after quenching. Rule of thumb: low tempering keeps hardness, high tempering restores toughness. Choose the temperature from a datasheet.',
+    weldability,
   };
 }
+
 
 /** Simplified Fe-C diagram boundaries (teaching version, C in wt%, T in °C). */
 export function a3Line(c: number): number {
@@ -324,6 +431,8 @@ export interface Analysis {
   ce: number;
   ms: number;
   ac3: number;
+  /** False when the Ac3 equation is outside the teaching range for this steel. */
+  ac3Applicable: boolean;
   hardness: HardnessBand;
   microstructure: MicrostructurePrediction;
   heatTreatment: HeatTreatment;
@@ -336,6 +445,7 @@ export function analyze(comp: Composition): Analysis {
     ce: carbonEquivalent(comp),
     ms: martensiteStart(comp),
     ac3: ac3Temperature(comp),
+    ac3Applicable: ac3Applicable(comp),
     hardness: estimatedHardness(comp),
     microstructure: predictMicrostructure(comp),
     heatTreatment: recommendHeatTreatment(comp),
@@ -343,9 +453,9 @@ export function analyze(comp: Composition): Analysis {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tutor — curated explanations generated from the computed results.  */
+/* Tutor notes — curated explanations generated from the results.     */
 /* No external AI call: every sentence is derived from the numbers    */
-/* above, so the tutor can never invent a formula or a value.         */
+/* above, so the notes can never invent a formula or a value.         */
 /* ------------------------------------------------------------------ */
 
 export interface TutorNote {
@@ -355,22 +465,22 @@ export interface TutorNote {
 
 export function buildTutorNotes(comp: Composition, a: Analysis): TutorNote[] {
   const notes: TutorNote[] = [];
-  const el = (k: ElementKey) => ELEMENTS.find((e) => e.key === k);
 
   notes.push({
     title: `Why is the Ms temperature ${a.ms} °C?`,
-    body: `Martensite starts forming when the steel cools to ${a.ms} °C. Every alloying element drags Ms down — carbon most of all (−423 °C per 1% C in Andrews' equation), then manganese, nickel, chromium and molybdenum. That is why high-alloy steels can keep some soft retained austenite at room temperature.`,
+    body: `Martensite starts forming when the steel cools to ${a.ms} °C. Every alloying element drags Ms down — carbon most of all (−423 °C per 1% C in Andrews' equation), then manganese, nickel, chromium and molybdenum.${a.ms < ROOM_TEMPERATURE_C ? ' This Ms is below room temperature, so the steel keeps some soft retained austenite after quenching.' : ' High-alloy steels can drop Ms below room temperature and keep some soft retained austenite.'}`,
   });
 
+  const band = weldabilityBand(a.ce);
   notes.push({
     title: 'What does the carbon equivalent mean?',
-    body: `Your CE is ${a.ce.toFixed(2)}. It compresses the whole composition into one weldability number: carbon counts fully, manganese a sixth, chromium/molybdenum/vanadium a fifth, nickel/copper a fifteenth. ${a.ce <= 0.4 ? 'Below 0.40 it generally welds without preheat.' : a.ce <= 0.6 ? 'Between 0.40 and 0.60, preheat to roughly 100–150 °C to avoid hydrogen cracking.' : 'Above 0.60, treat welding as a procedure — preheat, control interpass temperature, and post-weld heat treat.'}`,
+    body: `Your CE is ${a.ce.toFixed(2)}. It compresses the whole composition into one weldability number: carbon counts fully, manganese a sixth, chromium/molybdenum/vanadium a fifth, nickel/copper a fifteenth. ${band === 'good' ? 'At or below 0.40 it generally welds without preheat.' : band === 'preheat' ? 'Between 0.40 and 0.60, plan for preheat to avoid hydrogen cracking.' : 'Above 0.60, treat welding as a full procedure — preheat, control interpass temperature, and post-weld heat treat.'}`,
   });
 
   notes.push({
-    title: `Why ${a.hardness.typical} HRC after quenching?`,
-    body: a.hardness.typical === 0
-      ? 'With this little carbon, martensite barely forms — there is almost no carbon to trap in the iron lattice, so quenching cannot make it hard.'
+    title: a.hardness.hardenable ? `Why ${a.hardness.low}–${a.hardness.high} HRC after quenching?` : 'Why does quenching not harden this steel?',
+    body: !a.hardness.hardenable
+      ? 'This stainless grade is austenitic or ferritic. It does not form hard martensite on quenching, so heat treatment cannot harden it. Austenitic grades gain strength by cold work.'
       : `As-quenched hardness is mostly a carbon story: more carbon trapped in the martensite lattice means a harder, more distorted structure. Your ${comp.C.toFixed(2)}% C lands around ${a.hardness.low}–${a.hardness.high} HRC. Alloying helps the quench reach the core (hardenability), but it does not raise the maximum hardness — only carbon does that.`,
   });
 
@@ -387,12 +497,13 @@ export function buildTutorNotes(comp: Composition, a: Analysis): TutorNote[] {
     });
   }
 
-  notes.push({
-    title: 'Why temper after quenching?',
-    body: 'Fresh martensite is hard but brittle — it is full of internal stress. Tempering (reheating to 150–600 °C) lets some carbon escape the lattice, trading a little hardness for a lot of toughness. Skip tempering and the part can crack on the shelf.',
-  });
+  if (a.hardness.hardenable) {
+    notes.push({
+      title: 'Why temper after quenching?',
+      body: 'Fresh martensite is hard but brittle — it is full of internal stress. Tempering (reheating below the eutectoid temperature) lets some carbon escape the lattice, trading a little hardness for a lot of toughness. Skip tempering and the part can crack on the shelf.',
+    });
+  }
 
-  void el;
   return notes;
 }
 
@@ -402,3 +513,4 @@ export const TUTOR_FAQ: TutorNote[] = [
   { title: 'What is the difference between hardness and hardenability?', body: 'Hardness is how hard the steel gets — set mostly by carbon. Hardenability is how deep the hardness goes — set by alloying elements like manganese, chromium and molybdenum, which slow down the formation of soft phases so the quench can reach the core.' },
   { title: 'What is pearlite?', body: 'Pearlite is a layered mixture of soft ferrite and hard cementite that forms when austenite cools slowly through 727 °C. Under a microscope it looks like a fingerprint — and those layers are what give medium-carbon steel its strength.' },
 ];
+
