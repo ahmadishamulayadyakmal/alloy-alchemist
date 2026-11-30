@@ -6,8 +6,8 @@ empirical equation. All results are **educational estimates**.
 
 **Kiroween 2026, Frankenstein category.**
 
-- Live demo: [LIVE URL]
-- Screenshot: [SCREENSHOT]
+- Live demo: https://alloy-alchemist.vercel.app
+- Screenshot: ![Alloy Alchemist screenshot](docs/screenshot.png)
 
 ## Frankenstein pitch
 
