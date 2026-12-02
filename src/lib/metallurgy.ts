@@ -318,8 +318,9 @@ export function predictMicrostructure(comp: Composition): MicrostructurePredicti
   } else {
     const retained = ms < ROOM_TEMPERATURE_C;
     quenched = [
-      phase('Martensite', 0.7, 'mostly', 'Hard martensite, but brittle without tempering.'),
-      phase('Austenite', retained ? 0.2 : 0.1, retained ? 'some' : 'a little', retained ? 'Retained austenite — Ms is below room temperature.' : 'A little retained austenite — high carbon lowers Ms.'),
+      // Drawing weights must sum to 1 (found by a property test: they summed to 0.95 / 1.05).
+      phase('Martensite', retained ? 0.65 : 0.7, 'mostly', 'Hard martensite, but brittle without tempering.'),
+      phase('Austenite', retained ? 0.2 : 0.15, retained ? 'some' : 'a little', retained ? 'Retained austenite — Ms is below room temperature.' : 'A little retained austenite — high carbon lowers Ms.'),
       phase('Cementite', 0.15, 'some', 'Undissolved carbides remain.'),
     ];
     family = 'High-carbon steel — very hard, needs tempering';
