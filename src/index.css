@@ -239,7 +239,7 @@ input[type='range']::-moz-range-thumb:hover { transform: scale(1.2); }
 
 /* ---------- Microstructure ---------- */
 .micro { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 14px; }
-.micro .grain { animation: grain-in 0.35s ease both; }
+.micro .grain { animation: grain-in 0.35s ease backwards; }
 @keyframes grain-in { from { opacity: 0; } to { opacity: 1; } }
 .micro-bg { fill: #f4ecda; }
 .legend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
@@ -294,4 +294,83 @@ input[type='range']::-moz-range-thumb:hover { transform: scale(1.2); }
     transition-duration: 0.01ms !important;
   }
   .reveal { opacity: 1; transform: none; }
+}
+
+/* ---------- Round 4: stitched bench, quench, demo, tour ---------- */
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; }
+.hero-actions .chip:disabled, .quench-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.bench-wrap { margin-top: 24px; }
+.bench h2 { margin-bottom: 4px; }
+.bench-svg { width: 100%; height: auto; display: block; margin-top: 12px; overflow: visible; }
+.bench-svg text { font-family: var(--sans); }
+.organ rect { fill: var(--panel-2); stroke: var(--line-strong); stroke-width: 1.5; transition: fill 0.25s, stroke 0.25s; }
+.organ-eq rect { stroke: var(--steel); }
+.organ-alch rect { stroke: var(--amber); }
+.organ-ui rect { stroke: var(--ember); }
+.organ-title { font-family: var(--display) !important; font-weight: 700; font-size: 17px; fill: var(--ink); }
+.organ-sub { font-size: 12px; fill: var(--muted); }
+.node rect { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.5; transition: stroke 0.2s, fill 0.2s; }
+.node { cursor: default; outline: none; }
+.node:hover rect, .node-on rect { fill: #fff6e6; stroke: var(--ember); }
+.node:focus-visible rect { stroke: var(--ember); stroke-width: 3; }
+.node-label { font-size: 14px; font-weight: 600; fill: var(--ink); }
+.node-value { font-family: var(--mono) !important; font-size: 14px; fill: var(--steel); }
+.stitch { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 7 7; transition: stroke 0.25s, stroke-width 0.25s; }
+.stitch-on { stroke: var(--ember); stroke-width: 3; animation: stitch-run 1.2s linear infinite; }
+.stitch-thin { stroke: var(--steel); stroke-width: 1.5; animation: stitch-run 1.6s linear infinite; }
+@keyframes stitch-run { to { stroke-dashoffset: -28; } }
+.bench-detail { min-height: 3em; margin: 12px 0 0; color: var(--ink); }
+
+.furnace-row, .quench-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.furnace {
+  --glow: 0;
+  flex: none; width: 56px; height: 12px; border-radius: 999px;
+  background: linear-gradient(90deg, #c47a12, #e85d04);
+  opacity: calc(0.15 + var(--glow) * 0.85);
+  box-shadow: 0 0 calc(var(--glow) * 16px) rgba(232, 93, 4, calc(var(--glow) * 0.7));
+  transition: opacity 0.5s, box-shadow 0.5s;
+}
+.quench-btn {
+  font: inherit; font-weight: 600; cursor: pointer; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--ember); background: var(--ember); color: #fffdf6; transition: transform 0.2s, box-shadow 0.2s;
+}
+.quench-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(188, 63, 12, 0.35); }
+.quench-btn:focus-visible { outline: 3px solid rgba(188, 63, 12, 0.45); outline-offset: 2px; }
+.micro .grain { transition: opacity 0.5s ease; }
+.micro .grain-hot { opacity: 0; transition: none; animation: none; }
+
+.tour-spot { outline: 3px solid var(--ember); outline-offset: 6px; border-radius: var(--radius); }
+.tour {
+  position: fixed; left: 20px; bottom: 20px; z-index: 30; width: min(360px, calc(100vw - 40px));
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-lift); padding: 16px 18px;
+}
+.tour h2 { font-family: var(--display); font-size: 20px; margin: 2px 0 6px; }
+.tour p { margin: 0 0 10px; }
+.tour .tour-count { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.tour-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.demo-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 14px 20px 16px;
+  background: rgba(43, 33, 24, 0.96); color: #fffdf6; border-top: 3px solid var(--ember);
+}
+.demo-caption { max-width: 900px; margin: 0 auto 10px; font-size: 18px; line-height: 1.45; }
+.demo-controls { max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.demo-progress { flex: 1 1 120px; height: 4px; background: rgba(255, 253, 246, 0.25); border-radius: 4px; overflow: hidden; }
+.demo-progress span { display: block; height: 100%; background: var(--ember-bright); transition: width 0.1s linear; }
+.demo-bar .chip { background: #fffdf6; }
+.demo-bar .chip:hover { border-color: var(--ember-bright); }
+
+@media (max-width: 480px) {
+  .tour { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .demo-caption { font-size: 15px; }
+  .hero-actions .chip { flex: 1 1 100%; }
+}
+
+.boot { padding: 80px 20px; text-align: center; font-family: var(--display); color: var(--muted); font-size: 20px; }
+
+@media print {
+  body { background: #fff; }
+  .tour, .demo-bar, .hero-actions, .presets, .recipes, .quench-row, .furnace-row { display: none !important; }
+  .card { box-shadow: none; break-inside: avoid; transform: none !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
 }

@@ -99,9 +99,25 @@ function fillFor(kind: PhaseName): string {
   return kind === 'Pearlite' || kind === 'Martensite' || kind === 'Bainite' ? `url(#tex-${kind})` : PHASE_COLORS[kind];
 }
 
-export default function MicrostructureViewer({ prediction }: { prediction: MicrostructurePrediction }) {
-  const [mode, setMode] = useState<'quenched' | 'annealed'>('quenched');
+export type QuenchStage = 'idle' | 'hot' | 'cooled';
+
+interface Props {
+  prediction: MicrostructurePrediction;
+  stage: QuenchStage;
+  /** Engine's austenitizing guide (Ac3 + 30 C), or null when the steel is not quench-hardenable. */
+  austenitizingC: number | null;
+  temperature: number;
+  onQuench: () => void;
+}
+
+const GLOW_MIN = 500;
+const GLOW_MAX = 1500;
+
+export default function MicrostructureViewer({ prediction, stage, austenitizingC, temperature, onQuench }: Props) {
+  const [picked, setMode] = useState<'quenched' | 'annealed'>('quenched');
+  const mode = stage === 'idle' ? picked : 'quenched';
   const phases = mode === 'quenched' ? prediction.quenched : prediction.annealed;
+  const glow = Math.max(0, Math.min(1, (temperature - GLOW_MIN) / (GLOW_MAX - GLOW_MIN)));
   const seedKey = `${mode}:${phases.map((p) => `${p.phase}:${p.fraction.toFixed(2)}`).join(',')}`;
   const grains = useMemo(() => buildGrains(phases, seedKey), [phases, seedKey]);
 
@@ -119,7 +135,7 @@ export default function MicrostructureViewer({ prediction }: { prediction: Micro
         </button>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="micro" role="img" aria-label={`Schematic microstructure: ${phases.map((p) => `${Math.round(p.fraction * 100)} percent ${p.phase}`).join(', ')}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="micro" role="img" aria-label={`Schematic microstructure: ${phases.map((p) => `${p.exact ? `${Math.round(p.fraction * 100)} percent` : p.label} ${p.phase}`).join(', ')}`}>
         <defs>
           <pattern id="tex-Pearlite" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
             <rect width="6" height="6" fill="#b9ac9c" />
@@ -137,18 +153,41 @@ export default function MicrostructureViewer({ prediction }: { prediction: Micro
         <rect x="0" y="0" width={W} height={H} className="micro-bg" />
         <g key={seedKey} aria-hidden="true">
           {grains.map((g, i) => (
+            <path key={`a${i}`} d={g.d} fill={PHASE_COLORS.Austenite} stroke="#c9b894" strokeWidth="1.5" />
+          ))}
+          {grains.map((g, i) => (
             <path
               key={i}
               d={g.d}
               fill={fillFor(g.kind)}
               stroke="#f4ecda"
               strokeWidth="1.5"
-              className="grain"
-              style={{ animationDelay: `${Math.min(i * 6, 360)}ms` }}
+              className={stage === 'hot' ? 'grain grain-hot' : 'grain'}
+              style={{ animationDelay: `${Math.min(i * 6, 360)}ms`, transitionDelay: stage === 'cooled' ? `${Math.min(i * 9, 560)}ms` : '0ms' }}
             />
           ))}
         </g>
       </svg>
+
+      <div className="furnace-row">
+        <span className="furnace" style={{ ['--glow' as string]: glow }} aria-hidden="true" />
+        <span className="small muted">
+          Furnace at {temperature} °C. The glow follows the temperature slider
+          {austenitizingC === null ? '.' : `; the engine's austenitizing guide is ${austenitizingC} °C.`}
+        </span>
+      </div>
+      <div className="quench-row">
+        <button type="button" className="quench-btn" onClick={() => { setMode('quenched'); onQuench(); }} disabled={austenitizingC === null}>
+          Quench from {austenitizingC === null ? '—' : `${austenitizingC} °C`}
+        </button>
+        <span className="small muted" aria-live="polite">
+          {austenitizingC === null
+            ? 'This steel is not hardened by quenching, so there is nothing to replay.'
+            : stage === 'hot'
+              ? 'Hot: every grain is austenite. Cooling past Ms freezes in the predicted phases.'
+              : 'Replays hot austenite grains turning into the predicted phases. Schematic: not a real cooling curve.'}
+        </span>
+      </div>
 
       <p className="seam"><span className="seam-joint" aria-hidden="true" />Stitched from: the engine’s phase fractions (teaching rules of thumb), drawn as seeded Voronoi grains</p>
 
@@ -156,7 +195,7 @@ export default function MicrostructureViewer({ prediction }: { prediction: Micro
         {phases.map((p) => (
           <li key={p.phase}>
             <span className="swatch" style={{ background: PHASE_COLORS[p.phase] }} aria-hidden="true" />
-            <strong>{p.phase} {Math.round(p.fraction * 100)}%</strong> — {p.blurb}
+            <strong>{p.phase} {p.exact ? `${Math.round(p.fraction * 100)}%` : p.label}</strong> — {p.blurb}
           </li>
         ))}
       </ul>
