@@ -1,10 +1,10 @@
-import type { TutorNote } from '../lib/metallurgy';
+﻿import type { TutorNote } from '../lib/metallurgy';
 import { TUTOR_FAQ } from '../lib/metallurgy';
 
 export default function TutorPanel({ notes }: { notes: TutorNote[] }) {
   return (
-    <section className="card" aria-label="AI tutor">
-      <h2><span className="step">5</span> Ask the Alchemist</h2>
+    <section className="card" aria-label="Tutor notes">
+      <h2><span className="step">5</span> Tutor notes</h2>
       <p className="muted">
         Explanations generated from your numbers — every answer is derived from the computed results, never invented.
       </p>
@@ -26,3 +26,4 @@ export default function TutorPanel({ notes }: { notes: TutorNote[] }) {
     </section>
   );
 }
+

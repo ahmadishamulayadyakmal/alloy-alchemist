@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run engine tests on save",
+      "description": "Runs the full unit-test suite whenever the metallurgy engine is saved.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]lib[\\\\/]metallurgy\\.ts$",
+      "action": { "type": "command", "command": "npm test" },
+      "timeout": 120
+    }
+  ]
+}

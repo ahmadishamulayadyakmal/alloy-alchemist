@@ -4,11 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Alloy Alchemist — mix a steel composition and predict its microstructure, hardness, and heat treatment. Kiroween 2026, Frankenstein category." />
+    <meta name="theme-color" content="#f7f1e5" />
+    <meta name="description" content="Mix a steel composition and see its predicted microstructure, hardness and heat treatment. Educational estimates. Kiroween 2026, Frankenstein category." />
     <title>Alloy Alchemist — Mix Steel, Predict Microstructure</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alloy Alchemist" />
+    <meta property="og:title" content="Alloy Alchemist — Mix Steel, Predict Microstructure" />
+    <meta property="og:description" content="1960s steel equations, alchemy and a modern web UI stitched into one teaching tool. Educational estimates." />
+    <meta property="og:url" content="https://alloy-alchemist.vercel.app/" />
+    <meta property="og:image" content="https://alloy-alchemist.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Alloy Alchemist: a steel recipe, its predicted microstructure and hardness band." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      .boot { padding: 80px 20px; text-align: center; font: 20px 'Iowan Old Style', Georgia, serif; color: #75644f; }
+      body { margin: 0; background: #f7f1e5; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="boot" role="status">Heating the furnace…</p></div>
+    <noscript>Alloy Alchemist needs JavaScript to run the sliders and charts.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

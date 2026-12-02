@@ -3,7 +3,7 @@
 ## What Alloy Alchemist is
 An interactive web app that teaches physical metallurgy by letting users mix a steel
 composition and instantly see the predicted microstructure, estimated hardness, and
-recommended heat treatment — with an AI tutor explaining the "why".
+recommended heat treatment — with tutor notes explaining the "why".
 
 ## Audience
 Engineering and materials-science students learning physical metallurgy, and anyone

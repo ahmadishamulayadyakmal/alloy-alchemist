@@ -10,7 +10,7 @@ describe('App smoke test', () => {
     expect(html).toContain('The transmutation');
     expect(html).toContain('The iron');
     expect(html).toContain('Under the microscope');
-    expect(html).toContain('Ask the Alchemist');
+    expect(html).toContain('Tutor notes');
     expect(html).toContain('AISI 1045');
     expect(html).toContain('Educational estimates');
   });

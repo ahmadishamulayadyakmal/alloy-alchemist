@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
+import { animate } from 'motion/mini';
 import { AC1_TEMPERATURE, a3Line, acmLine, phaseAt } from '../lib/metallurgy';
+import { usePrefersReducedMotion } from './AnimatedNumber';
 
 interface Props {
   carbon: number;
@@ -26,18 +29,41 @@ function linePath(fn: (c: number) => number, c0: number, c1: number): string {
     const c = c0 + ((c1 - c0) * i) / steps;
     const t = fn(c);
     if (!Number.isFinite(t)) continue;
-    d += `${i === 0 ? 'M' : 'L'}${x(c).toFixed(1)},${y(t).toFixed(1)} `;
+    d += `${d === '' ? 'M' : 'L'}${x(c).toFixed(1)},${y(t).toFixed(1)} `;
   }
   return d;
 }
 
+/** Glide an SVG group to a new translate with a critically damped spring (no overshoot,
+ *  so the marker never implies a wrong temperature). Reduced motion: jump. */
+function useGlide(ref: React.RefObject<SVGGElement | null>, transform: string, reduced: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (reduced) {
+      el.style.transform = transform;
+      return;
+    }
+    const controls = animate(el, { transform }, { type: 'spring', stiffness: 220, damping: 30 });
+    return () => controls.cancel?.();
+  }, [ref, transform, reduced]);
+}
+
 export default function PhaseDiagram({ carbon, temperature, onTemperatureChange }: Props) {
   const region = phaseAt(carbon, temperature);
+  const reduced = usePrefersReducedMotion();
+  const [init] = useState({ c: carbon, t: temperature });
+  const vRef = useRef<SVGGElement>(null);
+  const hRef = useRef<SVGGElement>(null);
+  const dRef = useRef<SVGGElement>(null);
+  useGlide(vRef, `translate(${x(carbon)}px, 0px)`, reduced);
+  useGlide(hRef, `translate(0px, ${y(temperature)}px)`, reduced);
+  useGlide(dRef, `translate(${x(carbon)}px, ${y(temperature)}px)`, reduced);
   return (
     <section className="card" aria-label="Iron-carbon phase diagram">
-      <h2><span className="step">3</span> The iron–carbon map</h2>
+      <h2><span className="step" aria-hidden="true">3</span> The iron–carbon map</h2>
       <p className="muted">
-        Simplified Fe–C diagram for steels. Move the temperature slider and watch your alloy cross the phase boundaries.
+        Simplified Fe–C diagram for steels (schematic). Move the temperature slider and watch your alloy cross the phase boundaries.
       </p>
 
       <svg viewBox={`0 0 ${W} ${H}`} className="diagram" role="img" aria-label={`Iron-carbon diagram. Composition ${carbon.toFixed(2)} percent carbon at ${temperature} degrees Celsius is in the ${region} region.`}>
@@ -72,13 +98,13 @@ export default function PhaseDiagram({ carbon, temperature, onTemperatureChange 
         <text x={x(1.45)} y={y(620)} className="diagram-label">Pearlite + Fe₃C</text>
 
         {/* composition + temperature marker — glides via CSS transform */}
-        <g className="marker-group" style={{ transform: `translate(${x(carbon)}px, 0)` }}>
+        <g ref={vRef} className="marker-group" style={{ transform: `translate(${x(init.c)}px, 0px)` }}>
           <line x1={0} y1={MT} x2={0} y2={H - MB} className="marker" />
         </g>
-        <g className="marker-group" style={{ transform: `translate(0, ${y(temperature)}px)` }}>
+        <g ref={hRef} className="marker-group" style={{ transform: `translate(0px, ${y(init.t)}px)` }}>
           <line x1={ML} y1={0} x2={W - MR} y2={0} className="marker" />
         </g>
-        <g className="marker-group" style={{ transform: `translate(${x(carbon)}px, ${y(temperature)}px)` }}>
+        <g ref={dRef} className="marker-group" style={{ transform: `translate(${x(init.c)}px, ${y(init.t)}px)` }}>
           <circle cx={0} cy={0} r={7} className="marker-dot" />
         </g>
       </svg>
@@ -95,6 +121,7 @@ export default function PhaseDiagram({ carbon, temperature, onTemperatureChange 
           step={10}
           value={temperature}
           aria-label="Temperature in degrees Celsius"
+          aria-valuetext={`${temperature} degrees Celsius`}
           style={{ background: `linear-gradient(90deg, var(--ember) ${((temperature - 500) / 1000) * 100}%, var(--line) ${((temperature - 500) / 1000) * 100}%)` }}
           onChange={(e) => onTemperatureChange(parseInt(e.target.value, 10))}
         />
@@ -104,6 +131,7 @@ export default function PhaseDiagram({ carbon, temperature, onTemperatureChange 
         At <strong>{carbon.toFixed(2)}% C</strong> and <strong>{temperature} °C</strong> your alloy is in the{' '}
         <strong>{region}</strong> region.
       </p>
+      <p className="seam" aria-label="Source: simplified teaching lines"><span className="seam-joint" aria-hidden="true" />Stitched from: A3 and Acm lines, simplified (eutectoid 727 °C at 0.77% C)</p>
       <p className="muted small">Teaching diagram: boundaries are simplified straight-line approximations of the real Fe–C system.</p>
     </section>
   );

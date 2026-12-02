@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Formula change needs a test",
+      "description": "When the engine is saved, ask the agent to check that every changed or new formula has a hand-checked unit test.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]lib[\\\\/]metallurgy\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "src/lib/metallurgy.ts was just saved. Check whether a formula or numeric rule changed (CE, Ms, Ac3, hardness, A3/Acm lines, weldability bands, stainless thresholds). If one did, look in src/lib/metallurgy.test.ts for a test of that formula with a hand-checked expected value, as required by .kiro/steering/tech.md. If it is missing or no longer matches, add or update the test, then run npm test. Do not add a formula that is not listed in .kiro/steering/metallurgy-accuracy.md. If nothing formula-related changed, do nothing."
+      }
+    }
+  ]
+}
