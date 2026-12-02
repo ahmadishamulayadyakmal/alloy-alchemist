@@ -1,4 +1,4 @@
-# Alloy Alchemist
+﻿# Alloy Alchemist
 
 Set a steel composition with sliders. The app shows the predicted microstructure, an
 estimated hardness band, and a suggested heat treatment. Every number comes from a named
@@ -6,7 +6,7 @@ empirical equation. All results are **educational estimates**.
 
 **Kiroween 2026, Frankenstein category.**
 
-- Live demo: https://alloy-alchemist.vercel.app
+- Live demo: https://alloy-alchemist.vercel.app (see `docs/DEPLOY.md` and `docs/R5_RELEASE.md`)
 - Screenshot: ![Alloy Alchemist screenshot](docs/screenshot.png)
 
 ## Frankenstein pitch
@@ -31,7 +31,11 @@ function in `src/lib/metallurgy.ts`, and the steering files forbid any number th
   hardness band, microstructure prediction, heat-treatment suggestion.
 - **Fe-C diagram.** Simplified teaching diagram with a live composition point and a
   temperature slider.
-- **Microstructure viewer.** Schematic picture of the predicted phases, quenched or slow-cooled.
+- **Microstructure viewer.** Schematic picture of the predicted phases, quenched or slow-cooled. A **Quench** button replays hot austenite grains turning into the predicted phases. It is not a real cooling curve.
+- **Stitched lab bench.** An SVG that sews the three source parts to five live results (CE, Ms, Ac3, hardness band, Fe-C region). Hover or focus a result to see its model.
+- **Share link.** The composition and temperature live in the URL (for example `?C=0.45&Mn=0.75&Si=0.25&T=900`). **Copy link to this steel** copies it. Values are checked and clamped to the slider ranges.
+- **Demo mode.** **Play the 3-minute demo** (or open `/?demo=play`) runs a captioned tour of 1045, 316L and D2. Captions are built from the engine output. Pause, Next steel, Stop (Esc).
+- **Quick tour.** Three short steps on the first visit, keyboard friendly, Esc closes it.
 - **Tutor notes.** Text written from your numbers by template. It is not an LLM and calls no API.
 
 ## Run it
@@ -39,11 +43,11 @@ function in `src/lib/metallurgy.ts`, and the steering files forbid any number th
 ```bash
 npm install
 npm run dev      # local dev server
-npm test         # unit tests (engine + one render smoke test)
+npm test         # unit tests, property tests, one render smoke test
 npm run build    # production build in dist/
 ```
 
-Last `npm test` run (2026-11-30): 49 tests passed (48 engine tests, 1 render smoke test).
+Last `npm test` run (2026-12-02): 64 tests passed (48 engine unit tests, 15 property tests, 1 render smoke test).
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test` and `npm run build` on every push to
 `main` and on pull requests. `vercel.json` sets the static Vite build for Vercel.
@@ -72,7 +76,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test` and `npm run build` on
 
 Everything below exists in `/.kiro` and is committed.
 
-**Steering (`.kiro/steering/`).** Three files: `product.md`, `tech.md` and
+**Steering (`.kiro/steering/`).** Four files: `product.md`, `tech.md`, `testing.md` and
 `metallurgy-accuracy.md`. The last one lists the only approved models and says
 "every displayed number must be reproducible from the engine + its unit tests".
 
@@ -99,6 +103,17 @@ finished work. The LLM chat stretch task in `tutor-notes` is still open.
 Both use the Kiro `v1` hook format with the `PostFileSave` trigger. File triggers work in
 the Kiro IDE and in Kiro CLI V3.
 
+**Property tests and an agent.** `testing.md` asks for a `fast-check` property wherever a
+formula has an invariant. The properties are in `src/lib/metallurgy.properties.test.ts`.
+`.kiro/agents/metallurgy-reviewer.json` is a read-only agent that checks changes against the
+steering rules.
+
+## More docs
+
+- [Submission pack](docs/SUBMISSION.md), [video script](docs/VIDEO_SCRIPT.md),
+  [blog draft](docs/BLOG_DRAFT.md), [social post](docs/SOCIAL_POST.md)
+- [Audit](docs/AUDIT.md), [verification](docs/VERIFY.md), [deploy notes](docs/DEPLOY.md)
+
 ## Disclaimer
 
 All predictions are **educational estimates** from empirical models, not a substitute for
@@ -107,3 +122,4 @@ datasheets, standards, or laboratory testing.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
