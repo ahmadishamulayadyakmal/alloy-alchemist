@@ -7,9 +7,9 @@ Deadline: 4 Dec 2026, 2:00 pm Pacific. Facts below were read from this repo on 2
 | Rule | Status | Evidence | What you must do |
 |---|---|---|---|
 | Working app + URL | OK | Final deploy checked in `docs/R5_RELEASE.md` | Open the URL the day you submit. [USER: confirm it loads] |
-| Public GitHub repo | [USER: check] | Remote `origin` is `ahmadishamulayadyakmal/alloy-alchemist`. Work is on branch `kiroween-release`, not `main` (push to `main` was blocked). | Merge the PR to `main`. Make sure the repo is public. |
+| Public GitHub repo | [USER: check] | Remote `origin` is `ahmadishamulayadyakmal/alloy-alchemist`. PR #1 is merged into `main` (GitHub shows merged 2026-12-02 02:46 UTC). Later work is on a new branch and PR (see `docs/R7_RELEASE.md`). | Merge the new PR. Make sure the repo is public. |
 | Detectable open-source license | OK | `LICENSE` (MIT, 2026, Ahmad Ishamul Ayady Akmal) | After merging, check GitHub shows "MIT" in the repo sidebar. |
-| `/.kiro` at repo root, not in `.gitignore` | OK | `.kiro/` has `steering/` (4 with `testing.md`), `specs/` (5), `hooks/` (2), `agents/` (1). `.gitignore` has no `.kiro` line. | Committed on this branch (steering 4, specs 5, hooks 2, agents 1). |
+| `/.kiro` at repo root, not in `.gitignore` | OK | `.kiro/` has `steering/` (5 files, incl. `testing.md` and `mcp.md`), `specs/` (5), `hooks/` (2), `agents/` (1). `.gitignore` has no `.kiro` line. | `.kiro/settings/mcp.json` could not be written by the tooling used here (write denied); [USER: create it from `docs/R7_RELEASE.md` and commit it]. |
 | Demo video, under 3 min, public YouTube | Not done | Script: `docs/VIDEO_SCRIPT.md` (2:40) | Record, upload as **Public**, paste the link. [USER: video URL] |
 | Text description | Draft ready | Section 2 below | Paste into Devpost. |
 | Category: Frankenstein | Draft ready | Section 2, "Frankenstein pitch" | Pick the category. |
@@ -24,7 +24,7 @@ Deadline: 4 Dec 2026, 2:00 pm Pacific. Facts below were read from this repo on 2
 | Bonus: Best Kiro Crew App | Skip | The app was not built as a Crew app. | None. |
 
 Also check before you submit:
-- `npm test` and `npm run build` pass on the final commit: 64 of 64 tests (48 unit, 15 property, 1 smoke), 2026-12-02 (`docs/R5_RELEASE.md`).
+- `npm test` and `npm run build` pass on the final commit: 101 of 101 tests (67 engine unit, 23 property, 6 MCP handler, 1 MCP stdio, 3 share-link, 1 smoke), 2026-12-02 (`docs/R7_RELEASE.md`).
 - Round 4 notes: `docs/R4_PBT_DONE.md`, `docs/R4_UI_DONE.md`. The agent file was never loaded in Kiro, so do not claim it ran.
 
 ## 2. Paste-ready Devpost fields
@@ -37,13 +37,15 @@ Mix a steel recipe with sliders and see its microstructure, hardness and heat tr
 
 **Description**
 
-*What it is.* Alloy Alchemist is a web app that teaches physical metallurgy. You set the amount of carbon, manganese, silicon, chromium, nickel, molybdenum, vanadium and copper with sliders, or click a preset (1045, 4140, 4340, 316L, D2, 1018). The app then shows:
+*What it is.* Alloy Alchemist is a web app that teaches physical metallurgy. You set the amount of carbon, manganese, silicon, chromium, nickel, molybdenum, vanadium and copper with sliders, or click a preset (1045, 4140, 4340, 316L, D2, 1018, 1020, 1095, 4130, 8620, 52100, 304). The app then shows:
 
 - the predicted microstructure, as a schematic picture of grains, with a **Quench** replay (schematic, not a cooling curve);
 - an estimated hardness, as a band in HRC (never one exact number);
 - a suggested heat treatment (austenitizing guide, quench, temper), or "not hardenable" for stainless grades;
 - a simplified Fe-C phase diagram with a live point for your composition and a temperature slider;
-- a share link (composition and temperature in the URL) and a captioned demo mode (`/?demo=play`);
+- a compare mode (pin steel A, change to B, six rows each with a one-line reason), three design briefs (Met or Not yet, no score), and a one-page print report;
+- for austenitic stainless (304, 316L) the IIW carbon equivalent is shown as "not applicable" with a reason, because it is not meaningful there;
+- a share link (composition, temperature and the pinned steel in the URL) and a captioned demo mode (`/?demo=play`);
 - tutor notes: plain-language text built from your numbers by templates. It is not an LLM and calls no API.
 
 *Problem.* Materials-science students meet phase diagrams and heat treatment as static figures and tables. It is hard to feel how one extra percent of carbon changes what happens in a furnace.
@@ -83,11 +85,11 @@ Limit: they were written from the Kiro hooks docs and checked against the schema
 
 **Custom agents.** One agent exists: `.kiro/agents/metallurgy-reviewer.json`. It is a read-only reviewer. It checks a diff or file against `metallurgy-accuracy.md` and `testing.md`, has only the `read` tool, and denies file writes and shell. [USER: say whether you ran it and what it found. I did not see a run.]
 
-**MCP.** None in this repo (no `.kiro/settings/mcp.json`). [USER: delete this line if you used an MCP server elsewhere, and say what.] Writing "not used" is fine.
+**MCP.** A real MCP server is built in `mcp/` (stdio; tools `analyze_steel`, `list_presets`, `explain_source`; zod-validated to the slider ranges; it imports `src/lib/metallurgy.ts` read-only, no formula copied). `mcp/stdio.test.ts` starts it and calls it over stdio, and a manual JSON-RPC call on 2026-12-02 returned CE `null` with a reason for AISI 304. `.kiro/steering/mcp.md` tells the agent to call `analyze_steel` instead of computing by hand. **Not proven:** that the Kiro IDE loaded the server, the `mcpServers` field in the agent, or the hooks and agent (none of them were run inside Kiro IDE). [USER: add `.kiro/settings/mcp.json` from `docs/R7_RELEASE.md`, open Kiro, check the server connects, and then say so here. Until then do not claim it.]
 
 **Kiro powers.** None in this repo. [USER: same as MCP.]
 
-**Property-based testing.** `.kiro/steering/testing.md` says every formula with an invariant also gets a `fast-check` property in `src/lib/metallurgy.properties.test.ts`, drawn from the mixer slider ranges, and a failing property is never loosened to pass. The file has 15 properties, for example: Ms never rises when C, Mn, Ni, Cr or Mo rises; CE never falls when an element rises; hardness stays `low <= typical <= high` within [0, 70]; phase fractions sum to 1; A3 and Acm meet 727 C at 0.77 wt% C; stainless grades never get a quench. Result on 2026-12-02: all 15 pass, 64 of 64 tests in total (48 hand-checked engine tests + 15 properties + 1 render smoke test). Real bug found: property 9 failed with the shrunk counterexample `C = 0.7700000000000001`, because the high-carbon quenched drawing weights summed to 0.95 (1.05 when Ms < 20 C, for example D2). The weights were fixed in `src/lib/metallurgy.ts`; the property was not loosened (`docs/R4_PBT_DONE.md`).
+**Property-based testing.** `.kiro/steering/testing.md` says every formula with an invariant also gets a `fast-check` property in `src/lib/metallurgy.properties.test.ts`, drawn from the mixer slider ranges, and a failing property is never loosened to pass. The file has 23 properties (compare, design-brief and CE-applicability properties were added after the first 15), for example: Ms never rises when C, Mn, Ni, Cr or Mo rises; CE never falls when an element rises; hardness stays `low <= typical <= high` within [0, 70]; phase fractions sum to 1; A3 and Acm meet 727 C at 0.77 wt% C; stainless grades never get a quench. Result on 2026-12-02: all 23 pass, 101 of 101 tests in total. Two real findings. (1) Bug:  property 9 failed with the shrunk counterexample `C = 0.7700000000000001`, because the high-carbon quenched drawing weights summed to 0.95 (1.05 when Ms < 20 C, for example D2). The weights were fixed in `src/lib/metallurgy.ts`; the property was not loosened (`docs/R4_PBT_DONE.md`). (2) Invariant made explicit: after the engine stopped applying CE bands to austenitic stainless, the properties "advice text matches the CE band" failed on the shrunk counterexample `{C: 0, Cr: 16, Ni: 8}`. The engine was changed (CE is "not applicable" there) and these two invariants were restricted to steels where CE applies, with a new property that CE is applicable exactly when the steel is not austenitic stainless. This is a changed invariant, not a loosened bound, and it is recorded here.
 
 ## 4. Categories
 
@@ -100,14 +102,16 @@ Limit: they were written from the Kiro hooks docs and checked against the schema
 
 | Item | State | Check |
 |---|---|---|
-| fast-check property tests | 15 properties, pass | `npm test` |
+| fast-check property tests | 23 properties, pass | `npm test` |
+| MCP server | built and tested over stdio; not loaded in Kiro IDE | `npm run mcp`, `mcp/stdio.test.ts` |
+| New grades 1020, 1095, 4130, 8620, 52100, 304 | ranges re-read 2026-12-02 from AZoM datasheets and theworldmaterial.com tables (no value changed); standards themselves not opened | preset notes, `docs/R7_RELEASE.md` |
 | `.kiro/agents` | `metallurgy-reviewer.json` committed, never loaded in Kiro | say so if asked |
 | Share link | works: `?C=..&T=..`, Copy link button | video step "Share link" |
 | Quench | button in the microstructure viewer, schematic | video step "Quench" |
-| Test count in `README.md` | 64 | matches `npm test` |
+| Test count in `README.md` | 101 | matches `npm test` |
 | Live deploy | see `docs/R5_RELEASE.md` | open it on submit day |
 
 ## 6. Known limits (say them if asked)
 
-From `docs/VERIFY.md`: D2 shows an Ac3 number next to an "outside the teaching range" note; D2 is labelled "martensitic stainless" by the Cr >= 10.5 rule although it is a tool steel; Safari, Firefox, real phone and screen reader were not tested; GitHub Actions had not run when the notes were written.
+From `docs/VERIFY.md` and `docs/R7_RELEASE.md`: Ac3 for steels outside its range now shows a dash in the results panel (fixed in R7); D2 is labelled "martensitic stainless" by the Cr >= 10.5 rule although it is a tool steel; Safari, Firefox, real phone and screen reader were not tested; GitHub Actions had not run when the notes were written.
 
