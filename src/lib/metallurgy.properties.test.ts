@@ -10,6 +10,8 @@ import {
   carbonEquivalent,
   CE_GOOD_MAX,
   CE_PREHEAT_MAX,
+  compareAnalyses,
+  DESIGN_BRIEFS,
   EMPTY_COMPOSITION,
   ELEMENTS,
   estimatedHardness,
@@ -18,6 +20,7 @@ import {
   recommendHeatTreatment,
   stainlessFamily,
   weldabilityBand,
+  ceApplicable,
 } from './metallurgy';
 import type { Composition, ElementKey } from './metallurgy';
 
@@ -74,6 +77,7 @@ describe('property: weldability bands', () => {
   it('the advice text matches the band of the composition CE', () => {
     fc.assert(
       fc.property(compositionArb, (c) => {
+        if (!ceApplicable(c)) return; // austenitic stainless: no CE band (see the CE applicability property)
         const text = recommendHeatTreatment(c).weldability;
         const band = weldabilityBand(carbonEquivalent(c));
         const start = { good: 'Good', preheat: 'Fair', procedure: 'Poor' }[band];
@@ -196,6 +200,96 @@ describe('property: stainless and quench advice', () => {
         const guide = recommendHeatTreatment(c).austenitizingC;
         if (ac3Applicable(c)) expect(guide).toBe(ac3Temperature(c) + 30);
         else expect(guide).toBeNull();
+      }),
+    );
+  });
+});
+
+describe('property: compare mode', () => {
+  it('a steel compared with itself differs in nothing', () => {
+    fc.assert(
+      fc.property(compositionArb, (c) => {
+        const a = analyze(c);
+        expect(compareAnalyses(a, a).every((d) => d.change === 'same')).toBe(true);
+      }),
+    );
+  });
+
+  it('swapping A and B flips higher and lower, and keeps same and different', () => {
+    const flip = { same: 'same', higher: 'lower', lower: 'higher', different: 'different' } as const;
+    fc.assert(
+      fc.property(compositionArb, compositionArb, (x, y) => {
+        const ab = compareAnalyses(analyze(x), analyze(y));
+        const ba = compareAnalyses(analyze(y), analyze(x));
+        ab.forEach((d, i) => expect(ba[i].change).toBe(flip[d.change]));
+      }),
+    );
+  });
+
+  it('the change agrees with the engine numbers, and no text holds NaN', () => {
+    fc.assert(
+      fc.property(compositionArb, compositionArb, (x, y) => {
+        const a = analyze(x);
+        const b = analyze(y);
+        const ds = compareAnalyses(a, b);
+        const get = (k: string) => ds.find((d) => d.key === k)!;
+        if (b.ms > a.ms) expect(get('ms').change).toBe('higher');
+        if (b.ms < a.ms) expect(get('ms').change).toBe('lower');
+        if (b.ms === a.ms) expect(get('ms').change).toBe('same');
+        for (const d of ds) expect(`${d.a} ${d.b} ${d.why}`).not.toMatch(/NaN|undefined|Infinity/);
+      }),
+    );
+  });
+});
+
+describe('property: design brief checks', () => {
+  const brief = (id: string) => DESIGN_BRIEFS.find((b) => b.id === id)!;
+  it('"welds without preheat" is met exactly when the weldability band is good', () => {
+    fc.assert(
+      fc.property(compositionArb, (c) => {
+        const met = brief('weld-hard').conditions[0].check(analyze(c)).met;
+        expect(met).toBe(analyze(c).ceApplicable && weldabilityBand(carbonEquivalent(c)) === 'good');
+      }),
+    );
+  });
+
+  it('"stainless" is met exactly when Cr >= 10.5, and a non-hardenable verdict matches the hardness band', () => {
+    fc.assert(
+      fc.property(compositionArb, (c) => {
+        const [stainless, soft] = brief('stainless-soft').conditions.map((k) => k.check(analyze(c)).met);
+        expect(stainless).toBe(c.Cr >= 10.5);
+        expect(soft).toBe(!estimatedHardness(c).hardenable);
+      }),
+    );
+  });
+
+  it('the hardness condition never holds for a steel the engine calls not hardenable', () => {
+    fc.assert(
+      fc.property(compositionArb, (c) => {
+        const met = brief('weld-hard').conditions[1].check(analyze(c)).met;
+        if (!estimatedHardness(c).hardenable) expect(met).toBe(false);
+      }),
+    );
+  });
+});
+
+describe('property: CE applicability (austenitic stainless)', () => {
+  it('CE is applicable exactly when the steel is not austenitic stainless, and the heat-treatment text says so', () => {
+    fc.assert(
+      fc.property(compositionArb, (c) => {
+        const a = analyze(c);
+        expect(a.ceApplicable).toBe(stainlessFamily(c) !== 'austenitic');
+        expect(ceApplicable(c)).toBe(a.ceApplicable);
+        expect(recommendHeatTreatment(c).weldability.includes('not applicable')).toBe(!a.ceApplicable);
+      }),
+    );
+  });
+
+  it('compare never ranks weldability higher or lower when either steel has no CE band', () => {
+    fc.assert(
+      fc.property(compositionArb, compositionArb, (x, y) => {
+        const weld = compareAnalyses(analyze(x), analyze(y)).find((d) => d.key === 'weld')!;
+        if (!ceApplicable(x) || !ceApplicable(y)) expect(['same', 'different']).toContain(weld.change);
       }),
     );
   });

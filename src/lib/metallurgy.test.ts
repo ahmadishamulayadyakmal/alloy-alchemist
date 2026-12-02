@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   a3Line,
   acmLine,
@@ -6,7 +6,11 @@ import {
   ac3Temperature,
   analyze,
   carbonEquivalent,
+  ceApplicable,
   buildTutorNotes,
+  compareAnalyses,
+  DESIGN_BRIEFS,
+  ELEMENTS,
   EMPTY_COMPOSITION,
   estimatedHardness,
   recommendHeatTreatment,
@@ -286,3 +290,107 @@ describe('analyze (end to end)', () => {
   });
 });
 
+
+describe('new grade presets (middle of the cited standard ranges)', () => {
+  it('304 is austenitic stainless and not hardenable', () => {
+    expect(stainlessFamily(preset('304'))).toBe('austenitic');
+    expect(estimatedHardness(preset('304')).hardenable).toBe(false);
+  });
+  it('8620 CE = 0.20 + 0.8/6 + (0.5 + 0.2)/5 + 0.55/15 = 0.51, so preheat', () => {
+    expect(carbonEquivalent(preset('8620'))).toBeCloseTo(0.51, 3);
+    expect(weldabilityBand(carbonEquivalent(preset('8620')))).toBe('preheat');
+  });
+  it('1095 hardness hits the 65 HRC cap: 20 + 60*sqrt(0.97) = 79.1', () => {
+    expect(estimatedHardness(preset('1095')).typical).toBe(65);
+  });
+  it('1020 has no silicon (the standard gives no range) and CE = 0.20 + 0.45/6 = 0.275', () => {
+    expect(preset('1020').Si).toBe(0);
+    expect(carbonEquivalent(preset('1020'))).toBeCloseTo(0.275, 3);
+  });
+  it('every preset stays inside the slider ranges', () => {
+    for (const p of PRESETS) {
+      for (const e of ELEMENTS) expect(p.composition[e.key]).toBeLessThanOrEqual(e.max);
+    }
+  });
+});
+
+describe('compareAnalyses (1018 as A, 1045 as B)', () => {
+  const deltas = compareAnalyses(analyze(preset('1018')), analyze(preset('1045')));
+  const get = (k: string) => deltas.find((d) => d.key === k)!;
+  it('CE: 0.31 to 0.58 is higher, driven by carbon', () => {
+    expect(get('ce').a).toBe('0.31');
+    expect(get('ce').change).toBe('higher');
+    expect(get('ce').why).toContain('C goes from 0.18 to 0.45');
+  });
+  it('Ms: 439 to 326 is lower, driven by carbon', () => {
+    expect(get('ms').a).toBe('439 °C');
+    expect(get('ms').b).toBe('326 °C');
+    expect(get('ms').change).toBe('lower');
+    expect(get('ms').why).toContain('C goes from 0.18 to 0.45');
+  });
+  it('hardness: typical 45 to 60 HRC is higher', () => {
+    expect(get('hardness').a).toBe('40–50 HRC');
+    expect(get('hardness').b).toBe('55–65 HRC');
+    expect(get('hardness').change).toBe('higher');
+  });
+  it('weldability: good to preheat counts as "higher" (harder to weld)', () => {
+    expect(get('weld').change).toBe('higher');
+  });
+  it('a hardenable steel against 316L is "different" for hardness', () => {
+    const d = compareAnalyses(analyze(preset('1045')), analyze(preset('316l'))).find((x) => x.key === 'hardness')!;
+    expect(d.change).toBe('different');
+    expect(d.b).toBe('not hardenable');
+  });
+  it('the same steel twice has no differences', () => {
+    const a = analyze(preset('4140'));
+    expect(compareAnalyses(a, a).every((d) => d.change === 'same')).toBe(true);
+  });
+});
+
+describe('design briefs', () => {
+  const brief = (id: string) => DESIGN_BRIEFS.find((b) => b.id === id)!;
+  const run = (id: string, comp: ReturnType<typeof preset>) => brief(id).conditions.map((c) => c.check(analyze(comp)).met);
+  it('1045 is hardenable but CE 0.575 needs preheat', () => {
+    expect(run('weld-hard', preset('1045'))).toEqual([false, true]);
+  });
+  it('316L is stainless and not hardenable', () => {
+    expect(run('stainless-soft', preset('316l'))).toEqual([true, true]);
+    expect(run('stainless-soft', preset('1045'))).toEqual([false, false]);
+  });
+  it('1018 is a low-carbon steel with 77% ferrite when slow-cooled (1 - 0.18/0.77)', () => {
+    expect(run('tough-low-carbon', preset('1018'))).toEqual([true, true]);
+    expect(run('tough-low-carbon', preset('1045'))).toEqual([false, false]);
+  });
+  it('the "one possible answer" meets every condition (C 0.27, Mn 0.6: CE 0.37, 51 HRC)', () => {
+    expect(carbonEquivalent(brief('weld-hard').answer)).toBeCloseTo(0.37, 3);
+    for (const b of DESIGN_BRIEFS) {
+      expect(b.conditions.map((c) => c.check(analyze(b.answer)).met)).toEqual(b.conditions.map(() => true));
+    }
+  });
+});
+
+describe('CE applicability for austenitic stainless', () => {
+  it('AISI 304 preset: CE is still 0.08 + 19/5 + 9.5/15 = 4.51 as a number, but flagged not applicable', () => {
+    const c = preset('304');
+    expect(carbonEquivalent(c)).toBeCloseTo(0.08 + 19 / 5 + 9.5 / 15, 6);
+    expect(ceApplicable(c)).toBe(false);
+    expect(analyze(c).ceApplicable).toBe(false);
+    expect(recommendHeatTreatment(c).weldability).toContain('not applicable');
+    expect(recommendHeatTreatment(c).weldability).not.toContain('Poor weldability');
+  });
+
+  it('AISI 1045 keeps its CE band (0.575 is preheat)', () => {
+    expect(ceApplicable(preset('1045'))).toBe(true);
+    expect(recommendHeatTreatment(preset('1045')).weldability).toContain('Fair weldability');
+  });
+
+  it('martensitic D2 tool steel (Cr 12, Ni 0) still has a CE band', () => {
+    expect(ceApplicable(preset('d2'))).toBe(true);
+  });
+
+  it('compare 1045 vs 304 does not rank weldability', () => {
+    const weld = compareAnalyses(analyze(preset('1045')), analyze(preset('304'))).find((d) => d.key === 'weld')!;
+    expect(weld.change).toBe('different');
+    expect(weld.b).toBe('Not applicable');
+  });
+});

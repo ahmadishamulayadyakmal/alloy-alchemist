@@ -9,6 +9,9 @@ import type { QuenchStage } from './components/MicrostructureViewer';
 import TutorPanel from './components/TutorPanel';
 import Reveal from './components/Reveal';
 import StitchBench from './components/StitchBench';
+import CompareCard from './components/CompareCard';
+import BriefPanel from './components/BriefPanel';
+import ReportView from './components/ReportView';
 import DemoBar from './components/DemoBar';
 import Tour from './components/Tour';
 import { usePrefersReducedMotion } from './components/AnimatedNumber';
@@ -42,6 +45,7 @@ export default function App() {
   const [stage, setStage] = useState<QuenchStage>('idle');
   const [demo, setDemo] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'play');
   const [tour, setTour] = useState(false);
+  const [pinned, setPinned] = useState<Composition | null>(shared?.pinned ?? null);
   const [copied, setCopied] = useState('');
   const reduced = usePrefersReducedMotion();
 
@@ -61,7 +65,7 @@ export default function App() {
   const stopQuench = () => { cancelAnimationFrame(qRaf.current); clearTimeout(qTimer.current); };
   useEffect(() => stopQuench, []);
 
-  const liveSummary = useDebounced(`${analysis.microstructure.family}. Martensite start ${analysis.ms} °C. ${analysis.ac3Applicable ? `Ac3 ${analysis.ac3} °C` : 'Ac3 outside the teaching range for this steel'}. Carbon equivalent ${analysis.ce.toFixed(2)}. ${analysis.hardness.hardenable ? `Hardness ${analysis.hardness.low} to ${analysis.hardness.high} HRC` : 'Not hardenable by heat treatment'}.`, 700);
+  const liveSummary = useDebounced(`${analysis.microstructure.family}. Martensite start ${analysis.ms} °C. ${analysis.ac3Applicable ? `Ac3 ${analysis.ac3} °C` : 'Ac3 outside the teaching range for this steel'}. Carbon equivalent ${analysis.ceApplicable ? analysis.ce.toFixed(2) : 'not applicable'}. ${analysis.hardness.hardenable ? `Hardness ${analysis.hardness.low} to ${analysis.hardness.high} HRC` : 'Not hardenable by heat treatment'}.`, 700);
 
   /** Quench replay. Uses engine outputs only: start at the austenitizing guide, move the marker
    *  down to the bottom of the map, and recolour the grains once it passes Ms. Not a cooling curve. */
@@ -110,9 +114,9 @@ export default function App() {
 
   // Keep the address bar in step with the steel so any URL can be shared.
   useEffect(() => {
-    const id = setTimeout(() => window.history.replaceState(null, '', `${window.location.pathname}${toQuery(composition, temperature)}`), 300);
+    const id = setTimeout(() => window.history.replaceState(null, '', `${window.location.pathname}${toQuery(composition, temperature, pinned)}`), 300);
     return () => clearTimeout(id);
-  }, [composition, temperature]);
+  }, [composition, temperature, pinned]);
 
   // First visit only: offer the tour (not for a shared link, not during the demo).
   useEffect(() => {
@@ -140,7 +144,7 @@ export default function App() {
   }, [reduced, runQuench]);
 
   const copyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}${toQuery(composition, temperature)}`;
+    const url = `${window.location.origin}${window.location.pathname}${toQuery(composition, temperature, pinned)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied('Link copied. Anyone who opens it sees this steel.');
@@ -168,7 +172,8 @@ export default function App() {
         <div className="hero-actions">
           <button type="button" className="chip active" onClick={() => { setTour(false); setDemo(true); }} disabled={demo}>Play the 3-minute demo</button>
           <button type="button" className="chip" onClick={() => setTour(true)} disabled={demo}>Quick tour</button>
-          <button type="button" className="chip" onClick={copyLink}>Copy link to this steel</button>
+          <button type="button" className="chip" onClick={copyLink}>{pinned ? 'Copy link to both steels' : 'Copy link to this steel'}</button>
+          <button type="button" className="chip" onClick={() => window.print()}>Print report</button>
           <span className="small muted" role="status">{copied}</span>
         </div>
       </header>
@@ -218,6 +223,11 @@ export default function App() {
         </div>
       </main>
 
+      <div className="tools">
+        <Reveal><CompareCard pinned={pinned} analysis={analysis} onPin={() => setPinned({ ...composition })} onClear={() => setPinned(null)} /></Reveal>
+        <Reveal delay={100}><BriefPanel analysis={analysis} onLoad={(c) => handleCompositionChange({ ...c })} /></Reveal>
+      </div>
+
       <footer className="footer">
         <p>
           <strong>Educational estimates.</strong> All predictions come from established empirical models
@@ -230,6 +240,8 @@ export default function App() {
           live in the <code>/.kiro</code> directory of the repository.
         </p>
       </footer>
+
+      <ReportView analysis={analysis} temperature={temperature} />
 
       {tour && !demo && <Tour onClose={closeTour} />}
       {demo && <DemoBar beats={beats} speed={speed} onAction={onDemoAction} onStop={() => setDemo(false)} />}

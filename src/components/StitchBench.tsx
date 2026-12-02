@@ -36,7 +36,7 @@ function nodesFor(a: Analysis, temperature: number): Node[] {
   return [
     {
       label: 'Carbon equivalent',
-      value: a.ce.toFixed(2),
+      value: a.ceApplicable ? a.ce.toFixed(2) : 'not applicable',
       model: 'the IIW carbon equivalent formula',
       alias: 'how stubborn the metal is to join',
       drawn: 'a number that rolls to its new value',
