@@ -2,9 +2,9 @@
 
 Date: 2026-12-02. Branch: `kiroween-release`.
 
-- PR: PR_URL_PLACEHOLDER (open, not merged)
+- PR: https://github.com/ahmadishamulayadyakmal/alloy-alchemist/pull/1 (open, not merged)
 - Live URL: https://alloy-alchemist.vercel.app (deployment `alloy-alchemist-eciv6txy4-ishamul.vercel.app`)
-- Commits pushed: `360d74d` (property tests, agent, phase-weight fix), `2c2f547` (UI: bench, quench, share, demo, tour, phase words), `a21dd30` (docs). A later commit adds this file and the refreshed screenshots.
+- Commits pushed: `360d74d` (property tests, agent, phase-weight fix), `2c2f547` (UI: bench, quench, share, demo, tour, phase words), `a21dd30` (docs). `1bcde2b` adds this file and the refreshed screenshots.
 
 ## Check results (run 2026-12-02)
 
