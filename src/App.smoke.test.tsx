@@ -13,5 +13,9 @@ describe('App smoke test', () => {
     expect(html).toContain('Tutor notes');
     expect(html).toContain('AISI 1045');
     expect(html).toContain('Educational estimates');
+    expect(html).toContain('Compare two steels');
+    expect(html).toContain('Design brief');
+    expect(html).toContain('Print report');
+    expect(html).toContain('AISI 8620');
   });
 });

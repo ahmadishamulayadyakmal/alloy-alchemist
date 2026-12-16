@@ -1,5 +1,5 @@
 ﻿import type { Analysis } from '../lib/metallurgy';
-import { ROOM_TEMPERATURE_C, weldabilityBand } from '../lib/metallurgy';
+import { CE_NOT_APPLICABLE_REASON, ROOM_TEMPERATURE_C, weldabilityBand } from '../lib/metallurgy';
 import AnimatedNumber from './AnimatedNumber';
 
 function PhaseBars({ phases }: { phases: Analysis['microstructure']['annealed'] }) {
@@ -42,13 +42,13 @@ export default function ResultsPanel({ analysis }: { analysis: Analysis }) {
         </div>
         <div className="stat">
           <span className="stat-label">Ac3 — fully austenitic</span>
-          <span className="stat-value"><AnimatedNumber value={ac3} suffix=" °C" /></span>
+          <span className="stat-value">{ac3Applicable ? <AnimatedNumber value={ac3} suffix=" °C" /> : '—'}</span>
           <span className="stat-note">{ac3Applicable ? 'Andrews (1965)' : 'Andrews (1965) · outside the teaching range for this steel'}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Carbon equivalent (CE)</span>
-          <span className="stat-value"><AnimatedNumber value={ce} decimals={2} /></span>
-          <span className="stat-note">{{ good: 'Welds without preheat', preheat: 'Preheat recommended', procedure: 'Preheat + procedure required' }[weldabilityBand(ce)]}</span>
+          <span className="stat-value">{analysis.ceApplicable ? <AnimatedNumber value={ce} decimals={2} /> : 'n/a'}</span>
+          <span className="stat-note">{analysis.ceApplicable ? { good: 'Welds without preheat', preheat: 'Preheat recommended', procedure: 'Preheat + procedure required' }[weldabilityBand(ce)] : `Not applicable. ${CE_NOT_APPLICABLE_REASON}`}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Est. as-quenched hardness</span>

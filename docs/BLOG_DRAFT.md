@@ -30,12 +30,13 @@ The same audit found fixed phase percentages that no model supports. I replaced 
 
 - **Specs.** Five specs, each with `requirements.md`, `design.md` and `tasks.md`. [USER: say how much you really built from them, and what you built by chatting.]
 - **Hooks.** Two hooks fire when I save the engine file. One runs `npm test`. The other asks the agent to check that a changed formula has a hand-checked test. [USER: say if you saw them fire.]
-- **Tests.** Every formula has a unit test with a value I checked by hand. I also wrote 15 fast-check properties (for example, Ms never rises when carbon rises). One failed: at C = 0.7700000000000001 the quenched phase weights summed to 0.95 (and 1.05 for D2). I fixed the weights, not the property. All 64 tests pass.
+- **Tests.** Every formula has a unit test with a value I checked by hand. I also wrote 23 fast-check properties (for example, Ms never rises when carbon rises). One failed: at C = 0.7700000000000001 the quenched phase weights summed to 0.95 (and 1.05 for D2). I fixed the weights, not the property. Later, a second finding: the engine put AISI 304 stainless at a carbon equivalent of 4.51 and "poor weldability", because it applied a carbon-steel number to a steel it was not made for. Two properties failed on `{C: 0, Cr: 16, Ni: 8}` once the engine said "not applicable". I changed the engine, and I narrowed those two invariants to steels where the carbon equivalent applies. I wrote that down instead of hiding it. All 101 tests pass.
+- **An MCP server.** `mcp/` is a small stdio server with three tools (`analyze_steel`, `list_presets`, `explain_source`). It imports the engine and copies no formula. A steering file tells the agent to ask the server for a number instead of computing it by hand. [USER: say whether you saw it connect in Kiro. I could only prove it works over stdio.]
 - **An agent.** A read-only reviewer agent checks changes against the steering rules. [USER: say if you used it.]
 
 ## What I would still fix
 
-D2 is labelled "martensitic stainless" by the Cr >= 10.5 rule, although it is a tool steel. I tested only in Chromium. The tutor notes are templates, not an AI model, and the page says so.
+D2 is labelled "martensitic stainless" by the Cr >= 10.5 rule, although it is a tool steel. I tested only in Chromium and Chrome. The six newest presets use ranges I read from public datasheet tables, not from the standards themselves. The tutor notes are templates, not an AI model, and the page says so.
 
 ## Try it
 

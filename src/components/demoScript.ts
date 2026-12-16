@@ -43,7 +43,7 @@ export function buildDemoScript(): Beat[] {
       },
       {
         at: t0 + 14,
-        caption: `Result: ${a.microstructure.family}. Martensite start ${Math.round(a.ms)} °C and carbon equivalent ${a.ce.toFixed(2)}${a.ac3Applicable ? `, Ac3 ${Math.round(a.ac3)} °C` : ' (Ac3 is outside the teaching range for this steel)'}.`,
+        caption: `Result: ${a.microstructure.family}. Martensite start ${Math.round(a.ms)} °C and carbon equivalent ${a.ceApplicable ? a.ce.toFixed(2) : 'not applicable'}${a.ac3Applicable ? `, Ac3 ${Math.round(a.ac3)} °C` : ' (Ac3 is outside the teaching range for this steel)'}.`,
         actions: [{ type: 'scroll', target: 'sec-results' }],
       },
       {
